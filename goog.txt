@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Farm Management</title>
+<style>
+body { font-family: Arial; text-align: center; margin: 20px; }
+button { margin: 5px; padding: 10px 20px; cursor: pointer; }
+.row-box { display: inline-block; width: 30px; height: 30px; margin: 1px; line-height: 30px; color: white; cursor: pointer; }
+.patch { margin-bottom: 20px; }
+.rows { display: flex; flex-wrap: wrap; max-width: 100%; justify-content: center; }
+.login-container { max-width: 300px; margin: auto; padding: 20px; border: 1px solid #ccc; }
+h1, h2, h3 { margin: 10px 0; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<!-- Login Page -->
+<div id="login-page" class="login-container">
+  <h2>Farm Login</h2>
+  <input type="text" id="username" placeholder="Username">
+  <input type="password" id="password" placeholder="Password">
+  <button onclick="login()">Log In</button>
+  <p id="error"></p>
+</div>
+
+<!-- Home Page -->
+<div id="home-page" class="hidden">
+  <h1>Select a Farm</h1>
+  <div id="farms-container"></div>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<!-- Farm Page -->
+<div id="farm-page" class="hidden">
+  <h1 id="farm-name">Farm Name</h1>
+  <div id="patches-container"></div>
+  <button onclick="goHome()">Back to Farms</button>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<script>
+// Users
+const users = [
+  { username: "admin", password: "adminpass", role: "admin" },
+  { username: "guest", password: "guestpass", role: "guest" }
+];
+
+let currentUser = null;
+
+// Initialize default farms and patches in localStorage
+function initData() {
+    if(!localStorage.getItem('farmsData')) {
+        const farms = {
+            "GrapeCo": [],
+            "Doojon": [],
+            "Maridian": [],
+            "5th Street": []
+        };
+        for (let farm in farms) {
+            for (let p = 1; p <= 10; p++) {
+                const patch = [];
+                for (let r = 1; r <= 200; r++) {
+                    patch.push({row: r, color: 'red'});
+                }
+                farms[farm].push(patch);
+            }
+        }
+        localStorage.setItem('farmsData', JSON.stringify(farms));
+    }
+}
+
+// Login
+function login() {
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+    const user = users.find(u => u.username === username && u.password === password);
+
+    if(user){
+        currentUser = user;
+        localStorage.setItem('user', JSON.stringify(user));
+        showHome();
+    } else {
+        document.getElementById('error').innerText = 'Invalid credentials';
+    }
+}
+
+// Logout
+function logout() {
+    localStorage.removeItem('user');
+    currentUser = null;
+    showLogin();
+}
+
+// Show pages
+function showLogin(){
+    document.getElementById('login-page').classList.remove('hidden');
+    document.getElementById('home-page').classList.add('hidden');
+    document.getElementById('farm-page').classList.add('hidden');
+}
+
+function showHome(){
+    document.getElementById('login-page').classList.add('hidden');
+    document.getElementById('home-page').classList.remove('hidden');
+    document.getElementById('farm-page').classList.add('hidden');
+    loadFarms();
+}
+
+function showFarm(farmName){
+    document.getElementById('login-page').classList.add('hidden');
+    document.getElementById('home-page').classList.add('hidden');
+    document.getElementById('farm-page').classList.remove('hidden');
+    loadFarm(farmName);
+}
+
+function goHome(){
+    showHome();
+}
+
+// Load Farms
+function loadFarms(){
+    initData();
+    const farms = JSON.parse(localStorage.getItem('farmsData'));
+    const container = document.getElementById('farms-container');
+    container.innerHTML = '';
+    for(let farm in farms){
+        const btn = document.createElement('button');
+        btn.innerText = farm;
+        btn.onclick = () => showFarm(farm);
+        container.appendChild(btn);
+    }
+}
+
+// Load Farm with Patches and Rows
+function loadFarm(farmName){
+    initData();
+    currentUser = JSON.parse(localStorage.getItem('user'));
+    if(!currentUser){ showLogin(); return; }
+
+    document.getElementById('farm-name').innerText = farmName;
+    const farmsData = JSON.parse(localStorage.getItem('farmsData'));
+    const farmPatches = farmsData[farmName];
+    const container = document.getElementById('patches-container');
+    container.innerHTML = '';
+
+    farmPatches.forEach((patch, pIndex) => {
+        const patchDiv = document.createElement('div');
+        patchDiv.className = 'patch';
+        patchDiv.innerHTML = `<h3>Patch ${pIndex + 1}</h3><div class="rows"></div>`;
+        const rowsContainer = patchDiv.querySelector('.rows');
+
+        if(currentUser.role === 'admin'){
+            const patchTitle = patchDiv.querySelector('h3');
+            patchTitle.contentEditable = true;
+            patchTitle.onblur = () => {
+                farmsData[farmName][pIndex].name = patchTitle.innerText;
+                localStorage.setItem('farmsData', JSON.stringify(farmsData));
+            }
+        }
+
+        patch.forEach((row, rIndex) => {
+            const rowBox = document.createElement('div');
+            rowBox.className = 'row-box';
+            rowBox.innerText = row.row;
+            rowBox.style.backgroundColor = row.color;
+
+            if(currentUser.role === 'admin'){
+                rowBox.onclick = () => {
+                    row.color = row.color === 'red' ? 'green' : 'red';
+                    rowBox.style.backgroundColor = row.color;
+                    farmsData[farmName][pIndex][rIndex] = row;
+                    localStorage.setItem('farmsData', JSON.stringify(farmsData));
+                }
+            }
+
+            rowsContainer.appendChild(rowBox);
+        });
+
+        container.appendChild(patchDiv);
+    });
+}
+
+// Auto-run
+document.addEventListener('DOMContentLoaded', () => {
+    currentUser = JSON.parse(localStorage.getItem('user'));
+    if(currentUser) showHome();
+});
+</script>
+
+</body>
+</html>
